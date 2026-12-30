@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const data=new Map(),target={innerHTML:''};
+const document={readyState:'loading',getElementById:id=>id==='waModalContent'?target:null,addEventListener(){}};
+const window={localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},__BASE__:'./'};
+vm.runInNewContext(fs.readFileSync('assets/app.min.js','utf8'),{window,document,console});
+const {store,ui,data:catalog}=window.PawfinStore;
+assert(catalog.PRODUCTS.length>5);
+const p=catalog.PRODUCTS.find(p=>p.id==='whiskas-adult-dry')||catalog.PRODUCTS[0];
+assert(store.addToCart(p.id,0,1));
+assert(store.applyPromo('PAWFIN10').ok);
+let total=store.getCartTotals();assert(total.promoDiscount>0);
+store.setWaPref({waFulfillment:'pickup'});
+total=store.getCartTotals();assert.equal(total.deliveryFee,0);
+ui.renderWhatsAppModal();
+assert(target.innerHTML.includes('Demo Only — No Sending'));
+assert(!target.innerHTML.includes('wa.me'));
+assert(ui.buildWhatsAppMessage().includes(p.name));
+console.log('PASS: catalogue, cart, demo coupon, pickup totals, local-only inquiry preview');
